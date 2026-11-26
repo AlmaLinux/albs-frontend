@@ -21,7 +21,60 @@
         </tr>
       </thead>
       <tbody v-for="test in tests" :key="test.id">
-        <tr class="bg-grey-2">
+        <tr
+          v-if="test.component"
+          class="bg-grey-2"
+          :id="`test-logs-component-${test.id}`"
+        >
+          <td width="1px">
+            <q-icon name="science" color="blue-grey-7" size="1.5rem">
+              <q-tooltip>
+                tmt tests of the source package from {{ test.component.repo }}
+              </q-tooltip>
+            </q-icon>
+          </td>
+          <td colspan="3" class="text-blue-grey-7">
+            <strong>
+              <a
+                v-if="test.component.commitUrl"
+                :href="test.component.commitUrl"
+                target="_blank"
+                class="text-tertiary"
+              >
+                {{ test.component.title }}
+                <q-tooltip>{{ test.component.commit }}</q-tooltip>
+              </a>
+              <span v-else>{{ test.component.title }}</span>
+            </strong>
+            <span class="q-ml-sm text-grey-7">
+              {{ test.full_package_name }}
+            </span>
+            <a
+              v-if="test.configUrl"
+              :href="test.configUrl"
+              target="_blank"
+              class="q-ml-sm text-tertiary"
+            >
+              alts.yaml
+              <q-tooltip>The tests config the results were judged by</q-tooltip>
+            </a>
+          </td>
+          <td class="text-center">
+            <q-chip
+              :color="test.componentStatus.color"
+              text-color="white"
+              dense
+              class="text-weight-bolder text-capitalize"
+              square
+            >
+              {{ test.componentStatus.text }}
+              <q-tooltip v-if="test.componentStatus.tooltip">
+                {{ test.componentStatus.tooltip }}
+              </q-tooltip>
+            </q-chip>
+          </td>
+        </tr>
+        <tr v-else class="bg-grey-2">
           <td width="1px"></td>
           <td colspan="3" class="text-blue-grey-7">
             <strong>
@@ -190,6 +243,16 @@
               </tr>
             </template>
           </template>
+          <tmt-results
+            v-if="test.tmt"
+            :tmt="test.tmt"
+            :search="search"
+            :status="statusFilter.value"
+            @view-log="onView"
+          />
+          <tr v-else-if="test.component && test.noResults">
+            <td colspan="5" class="text-center text-grey-7">No tmt results</td>
+          </tr>
         </template>
       </tbody>
       <tbody v-if="!tests || tests.length == 0">
@@ -210,6 +273,14 @@
   import {defineComponent} from 'vue'
   import {TestStatus, TestTapStatus} from '../constants.js'
   import logView from 'components/LogView.vue'
+  import TmtResults from 'components/TmtResults.vue'
+  import {
+    componentTaskStatus,
+    configWebUrl,
+    describeComponentTask,
+    isComponentTestTask,
+    parseTmtResult,
+  } from '../packageTests.js'
   import {Loading} from 'quasar'
 
   export default defineComponent({
@@ -236,6 +307,7 @@
           'tests',
           'package_integrity_tests',
           'third_party',
+          'tmt_tests',
           'uninstall_package',
           'stop_environment',
         ],
@@ -285,13 +357,36 @@
             this.taps = logs.data
             response.data.forEach((test) => {
               let parsed_test = {
+                id: test.id,
                 full_package_name: `${test.package_name}-${test.package_version}-${test.package_release}`,
                 status: test.status,
                 revision: test.revision,
                 result: [],
               }
+              const component = isComponentTestTask(test)
+              if (component) {
+                // Before the skipped tests below are taken off the result
+                parsed_test.tmt = parseTmtResult(test)
+                parsed_test.component = describeComponentTask(test)
+                parsed_test.configUrl =
+                  parsed_test.tmt?.configUrl ||
+                  configWebUrl(
+                    parsed_test.component.url,
+                    parsed_test.component.commit
+                  )
+                parsed_test.componentStatus = componentTaskStatus(
+                  test,
+                  parsed_test.tmt
+                )
+              }
               if (parsed_test.status < TestStatus.COMPLETED) {
                 parsed_test.running = true
+                this.tests.push(parsed_test)
+                return
+              }
+              if (component && !test.alts_response?.result?.logs) {
+                // E.g. cancelled before ALTS took it
+                parsed_test.noResults = true
                 this.tests.push(parsed_test)
                 return
               }
@@ -309,7 +404,11 @@
                 .filter((opt) => test.alts_response.result[opt])
                 .forEach((opt) => {
                   let res = {}
-                  if (test.alts_response.result.skipped_tests?.length > 0) {
+                  // Skipped tmt tests are shown with the tmt results
+                  if (
+                    !component &&
+                    test.alts_response.result.skipped_tests?.length > 0
+                  ) {
                     while (test.alts_response.result.skipped_tests.length > 0) {
                       let res = {
                         skipped: true,
@@ -390,7 +489,11 @@
         }
       },
       onView(log) {
-        if (log.name === 'Skipped test') {
+        if (log.text !== undefined) {
+          // A tmt test without a log file: what ALTS put in the result
+          this.logText = log.text
+          this.$refs.openLogView.open()
+        } else if (log.name === 'Skipped test') {
           this.logText =
             'This test was marked to be skipped specifically for this project and platform'
           this.$refs.openLogView.open()
@@ -406,6 +509,7 @@
     },
     components: {
       logView,
+      TmtResults,
     },
   })
 </script>

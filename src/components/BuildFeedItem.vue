@@ -66,6 +66,12 @@
               >
                 <q-skeleton v-if="loading" width="25%" type="text" />
                 <span v-else> {{ target.textStatus }} </span>
+                <div
+                  v-if="!loading && target.tmtStatus"
+                  :class="target.tmtStatus.css"
+                >
+                  {{ target.tmtStatus.text }}
+                </div>
               </td>
             </tr>
           </tbody>

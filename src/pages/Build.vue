@@ -147,6 +147,13 @@
                         :id="`bui-tm-task-${task.id}-status`"
                       >
                         {{ getTextStatus(task) }}
+                        <div
+                          v-if="task.tmtStatus"
+                          :class="task.tmtStatus.css"
+                          :id="`bui-tm-task-${task.id}-tmt-status`"
+                        >
+                          {{ task.tmtStatus.text }}
+                        </div>
                       </td>
                       <td>
                         <div
@@ -800,6 +807,7 @@
     isEmptyObject,
     sortByArches,
   } from '../utils'
+  import {buildTaskTmtStatus} from '../packageTests.js'
   import axios from 'axios'
 
   export default defineComponent({
@@ -1391,6 +1399,10 @@
         if (test_started) task.status = BuildStatus.TEST_STARTED
         if (test_cancelled && !test_started)
           task.status = BuildStatus.TEST_CANCELLED
+        // the tmt tests of the component test task, apart from the package
+        // tests (they still count in the status above)
+        const tmtStatus = buildTaskTmtStatus(task.test_tasks)
+        if (tmtStatus) task.tmtStatus = tmtStatus
       },
       loadSignInfo(buildId) {
         this.$api
