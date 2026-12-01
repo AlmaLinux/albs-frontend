@@ -454,6 +454,77 @@ describe('tmt results of the ALTS side fixture', () => {
   })
 })
 
+describe('tmt stage results', () => {
+  test('reports a stage-level expected failure with the ALBS reason', () => {
+    const response = {
+      result: {tmt_tests: {success: false, plans: []}},
+      tests_config: {
+        expected_failures: [{test: 'tmt_tests', reason: 'known setup bug'}],
+      },
+    }
+    const task = {kind: 'component', status: 3, alts_response: response}
+    const tmt = parseTmtResult(task)
+    assert.equal(tmt.stageSucceeded, false)
+    assert.deepEqual(tmt.stageExpectedFailure, {reason: 'known setup bug'})
+    assert.equal(componentTaskStatus(task, tmt).text, 'passed')
+    assert.deepEqual(tmt.expectedFailures, [])
+
+    response.tests_config.expected_failures = []
+    assert.equal(parseTmtResult(task).stageExpectedFailure, null)
+  })
+
+  test('distinguishes plan execution errors from a valid empty plan', () => {
+    const tmt = parseTmtResult({
+      alts_response: {
+        result: {
+          tmt_tests: {
+            success: false,
+            plans: [
+              {name: TIER1, error: 'discover failed: repository unavailable'},
+              {name: TIER23, error: 'no results'},
+              {name: OTHERS, counts: {}},
+            ],
+          },
+        },
+      },
+    })
+
+    assert.deepEqual(
+      tmt.plans.map((plan) => [plan.error, plan.empty, planStatus(plan).text]),
+      [
+        ['discover failed: repository unavailable', false, 'failed'],
+        ['no results', false, 'failed'],
+        [undefined, true, 'no tests'],
+      ]
+    )
+  })
+
+  test('reports a skipped stage from nested skips without a result or logs', () => {
+    const task = {
+      kind: 'component',
+      package_tests: {tmt: {plans: [TIER1]}},
+      alts_response: {
+        result: {skipped_tests: ['tmt_tests', 'install_package', 'tmt_tests']},
+      },
+    }
+    const tmt = parseTmtResult(task)
+
+    assert.deepEqual(tmt.skipped, [
+      {key: 'tmt_tests', name: 'tmt_tests', byConfig: true, reason: ''},
+    ])
+    assert.deepEqual(tmt.plans, [])
+    assert.deepEqual(tmt.tests, [])
+
+    task.alts_response.tests_config = {
+      skipped: [{test: 'tmt_tests', reason: 'disabled on this platform'}],
+    }
+    assert.equal(
+      parseTmtResult(task).skipped[0].reason,
+      'disabled on this platform'
+    )
+  })
+})
+
 describe('results without tmt', () => {
   test('give nothing for a package test task', () => {
     const task = fixture('grep_failed.json')

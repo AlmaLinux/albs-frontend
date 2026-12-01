@@ -28,6 +28,9 @@
       </td>
       <td :colspan="!search ? 2 : 3">
         <strong>{{ plan.name }}</strong>
+        <div v-if="plan.error" class="text-caption text-negative">
+          {{ plan.error }}
+        </div>
       </td>
       <td
         v-if="!search"
@@ -215,7 +218,8 @@
       },
       visiblePlans() {
         return this.tmt.plans.filter((plan) => {
-          if (this.status !== 'all' && !plan.failures !== this.status) {
+          const passed = planStatus(plan).text !== 'failed'
+          if (this.status !== 'all' && passed !== this.status) {
             return false
           }
           if (!this.search) return true

@@ -84,7 +84,17 @@
             </strong>
           </td>
           <td class="text-center">
-            <span> Status </span>
+            <q-chip
+              v-if="test.status === cancelledStatus"
+              color="warning"
+              text-color="white"
+              dense
+              class="text-weight-bolder"
+              square
+            >
+              Cancelled
+            </q-chip>
+            <span v-else> Status </span>
           </td>
         </tr>
         <template v-if="test.running">
@@ -139,6 +149,15 @@
                 <strong>
                   {{ log.short_name }}
                 </strong>
+                <div
+                  v-if="log.expectedFailure"
+                  class="text-caption text-grey-8"
+                >
+                  Expected to fail by alts.yaml<span
+                    v-if="log.expectedFailure.reason"
+                    >: {{ log.expectedFailure.reason }}</span
+                  >
+                </div>
               </td>
               <td
                 v-if="log.tap && !search"
@@ -204,7 +223,13 @@
               <td class="text-center" width="15%">
                 <q-chip
                   :color="
-                    log.skipped ? 'warning' : log.success ? 'green' : 'negative'
+                    log.expectedFailure
+                      ? 'amber-9'
+                      : log.skipped
+                        ? 'warning'
+                        : log.success
+                          ? 'green'
+                          : 'negative'
                   "
                   text-color="white"
                   dense
@@ -212,11 +237,13 @@
                   square
                 >
                   {{
-                    log.skipped
-                      ? 'skipped' // If skipped
-                      : log.success
-                        ? 'done'
-                        : 'failed'
+                    log.expectedFailure
+                      ? 'expected fail'
+                      : log.skipped
+                        ? 'skipped'
+                        : log.success
+                          ? 'done'
+                          : 'failed'
                   }}
                 </q-chip>
               </td>
@@ -275,6 +302,7 @@
   import logView from 'components/LogView.vue'
   import TmtResults from 'components/TmtResults.vue'
   import {
+    TMT_STAGE,
     componentTaskStatus,
     configWebUrl,
     describeComponentTask,
@@ -291,6 +319,7 @@
         tests: [],
         taps: null,
         testTapStatus: TestTapStatus,
+        cancelledStatus: TestStatus.CANCELLED,
         testsStatusFilterLabels: [
           {label: 'All', value: 'all'},
           {label: 'Done', value: true},
@@ -307,7 +336,7 @@
           'tests',
           'package_integrity_tests',
           'third_party',
-          'tmt_tests',
+          TMT_STAGE,
           'uninstall_package',
           'stop_environment',
         ],
@@ -365,7 +394,6 @@
               }
               const component = isComponentTestTask(test)
               if (component) {
-                // Before the skipped tests below are taken off the result
                 parsed_test.tmt = parseTmtResult(test)
                 parsed_test.component = describeComponentTask(test)
                 parsed_test.configUrl =
@@ -384,76 +412,67 @@
                 this.tests.push(parsed_test)
                 return
               }
-              if (component && !test.alts_response?.result?.logs) {
-                // E.g. cancelled before ALTS took it
-                parsed_test.noResults = true
-                this.tests.push(parsed_test)
-                return
-              }
+              const result = test.alts_response?.result ?? {}
+              const resultLogs = result.logs ?? []
+              parsed_test.noResults = component && !result.logs
 
-              let alts_log = test.alts_response.result.logs.filter((l) => {
-                return l.name.includes('alts')
-              })[0]
+              const alts_log = resultLogs.find((log) =>
+                log.name.includes('alts')
+              )
               if (alts_log) {
                 parsed_test.alts_log = {
                   short_name: 'alts_logs',
                   name: alts_log.name,
                 }
               }
-              this.test_options
-                .filter((opt) => test.alts_response.result[opt])
-                .forEach((opt) => {
-                  let res = {}
-                  // Skipped tmt tests are shown with the tmt results
-                  if (
-                    !component &&
-                    test.alts_response.result.skipped_tests?.length > 0
-                  ) {
-                    while (test.alts_response.result.skipped_tests.length > 0) {
-                      let res = {
-                        skipped: true,
-                        name: 'Skipped test',
-                        short_name:
-                          test.alts_response.result.skipped_tests.shift(),
-                      }
-                      parsed_test.result.push(res)
+              const stages = this.test_options.filter((opt) => result[opt])
+              // Component skips are shown with the tmt results
+              if (!component && stages.length) {
+                for (const testName of result.skipped_tests ?? []) {
+                  parsed_test.result.push({
+                    skipped: true,
+                    name: 'Skipped test',
+                    short_name: testName,
+                  })
+                }
+              }
+              stages.forEach((opt) => {
+                const stage = result[opt]
+                if (['tests', 'third_party'].includes(opt)) {
+                  for (const item in stage) {
+                    const res = {
+                      success: stage[item].success,
+                      short_name: item,
                     }
+                    if (opt === 'tests') {
+                      res.tapFilter = 'failed'
+                      res.tap = this.getTaps(test.id, item)
+                    }
+                    const log = resultLogs.find((log) =>
+                      log.name.includes(item)
+                    )
+                    if (log) {
+                      res.name = log.name
+                    }
+                    parsed_test.result.push(res)
                   }
-                  if (['tests', 'third_party'].includes(opt)) {
-                    for (const item in test.alts_response.result[opt]) {
-                      res = {
-                        success: test.alts_response.result[opt][item].success,
-                        short_name: item,
-                      }
-                      if (opt === 'tests') {
-                        res.tapFilter = 'failed'
-                        res.tap = this.getTaps(test.id, item)
-                      }
-                      let log = test.alts_response.result.logs.filter((l) => {
-                        return l.name.includes(item)
-                      })[0]
-                      if (log) {
-                        res.name = log.name
-                      }
-                      parsed_test.result.push(res)
-                    }
-                  } else {
-                    if (test.alts_response.result[opt]) {
-                      res = {
-                        success: test.alts_response.result[opt].success,
-                        short_name: opt,
-                      }
-                      let log = test.alts_response.result.logs.filter((l) => {
-                        return l.name.includes(opt)
-                      })[0]
-
-                      if (log) {
-                        res.name = log.name
-                      }
-                      parsed_test.result.push(res)
-                    }
+                } else {
+                  const expectedFailure =
+                    opt === TMT_STAGE
+                      ? parsed_test.tmt?.stageExpectedFailure
+                      : null
+                  const res = {
+                    success: expectedFailure ? true : stage.success,
+                    short_name: opt,
+                    expectedFailure,
                   }
-                })
+                  const log = resultLogs.find((log) => log.name.includes(opt))
+                  if (log) {
+                    res.name = log.name
+                  }
+                  parsed_test.result.push(res)
+                }
+              })
               parsed_test.result.sort((a, b) => {
                 return (
                   this.test_options.indexOf(a.short_name) -

@@ -6,12 +6,12 @@
 //   kind: 'component'
 //   package_tests: {url, commit, packages, tmt: {plans, ...}}
 //   alts_response.result.tmt_tests: the tmt stage of ALTS: success, url,
-//     commit, plans [{name, counts}], counts, excluded_plans,
+//     commit, plans [{name, counts} or {name, error}], counts, excluded_plans,
 //     installed_packages, tmt_exit_code
 //   alts_response.result.tmt: {tmt_test_<name>[@<plan>]: {name, plan,
 //     result, success, duration, note, output}}
-//   alts_response.result.skipped_tests: tmt_test_<name> of the tests that
-//     were skipped, by the config or by tmt
+//   alts_response.result.skipped_tests: tmt_test_<name> of skipped tests,
+//     or tmt_tests if the whole stage was skipped
 //   alts_response.tests_config: the config the result was judged by: url,
 //     commit, error, skipped [{test, reason}], expected_failures [{test,
 //     reason}], unexpected_passes, tmt {summary: {<outcome>: <count>}}
@@ -209,7 +209,13 @@ export function parseTmtResult(task) {
   if (!isObject(result)) return null
   const section = isObject(result.tmt) ? result.tmt : {}
   const stage = isObject(result[TMT_STAGE]) ? result[TMT_STAGE] : null
-  if (!stage && !Object.keys(section).length) return null
+  const skippedKeys = asList(result.skipped_tests).filter(
+    (key) =>
+      typeof key === 'string' &&
+      (key === TMT_STAGE || key.startsWith(TMT_TEST_PREFIX))
+  )
+  const hasResults = !!stage || Object.keys(section).length > 0
+  if (!hasResults && !skippedKeys.length) return null
   const config = isObject(response.tests_config) ? response.tests_config : {}
   const expectedReasons = {}
   asList(config.expected_failures).forEach((item) => {
@@ -251,7 +257,7 @@ export function parseTmtResult(task) {
   )
   const planNames = [
     ...stagePlans.map((plan) => plan.name),
-    ...asList(task?.package_tests?.tmt?.plans),
+    ...(hasResults ? asList(task?.package_tests?.tmt?.plans) : []),
     ...tests.map((test) => test.plan || ''),
   ].filter((name, index, names) => names.indexOf(name) === index)
   const excludedPlans = asList(stage?.excluded_plans)
@@ -277,32 +283,31 @@ export function parseTmtResult(task) {
       const failures = planTests.filter(
         (test) => test.failed && !test.expectedFailure
       )
+      const error = stagePlans.find((plan) => plan.name === name)?.error
       return {
         name: name || 'Unknown plan',
+        error,
         counts,
         tests: planTests,
         failures: failures.length,
         expectedFailures: planTests.filter(
           (test) => test.failed && test.expectedFailure
         ).length,
-        empty: !planTests.length,
+        empty: !error && !planTests.length,
       }
     })
     .filter((plan) => plan.name !== 'Unknown plan' || plan.tests.length)
 
   const taskSkipRules = asList(task?.skipped_tests)
   const skipRules = asList(config.skipped).filter(isObject)
-  const skipped = asList(result.skipped_tests)
-    .filter(
-      (key) =>
-        typeof key === 'string' &&
-        (key === TMT_STAGE || key.startsWith(TMT_TEST_PREFIX))
-    )
+  const skipped = skippedKeys
     .filter((key, index, keys) => keys.indexOf(key) === index)
     .map((key) => {
       const rule = skipRules.find((item) => ruleSelects(item.test, key))
       const byConfig =
-        !!rule || taskSkipRules.some((test) => ruleSelects(test, key))
+        key === TMT_STAGE ||
+        !!rule ||
+        taskSkipRules.some((test) => ruleSelects(test, key))
       return {
         key,
         name: key === TMT_STAGE ? key : key.replace(TMT_TEST_PREFIX, ''),
@@ -321,7 +326,11 @@ export function parseTmtResult(task) {
     skipped,
     counts: isObject(stage?.counts) ? stage.counts : countOutcomes(tests),
     // false: tmt didn't run all plans, e.g. the tests didn't clone
-    stageSucceeded: stage ? stage.success !== false : true,
+    stageSucceeded: stage?.success !== false,
+    stageExpectedFailure:
+      stage?.success === false && TMT_STAGE in expectedReasons
+        ? {reason: expectedReasons[TMT_STAGE]}
+        : null,
     exitCode: stage?.tmt_exit_code ?? null,
     installedPackages: asList(stage?.installed_packages),
     failures: failed,
@@ -348,7 +357,7 @@ export function planTestGroups(plan) {
 
 // Status chip of a plan row, like those of the ALTS stages
 export function planStatus(plan) {
-  if (plan.failures) {
+  if (plan.error || plan.failures) {
     return {text: 'failed', color: 'negative', tooltip: ''}
   }
   if (plan.empty) {
