@@ -80,6 +80,7 @@
   import {Loading, LocalStorage} from 'quasar'
   import {BuildStatus, SignStatus, TestStatus} from 'src/constants'
   import {parseJwt} from 'src/utils'
+  import {buildTaskTmtStatus} from 'src/packageTests'
   import {isEqual} from 'lodash'
 
   export default defineComponent({
@@ -246,6 +247,10 @@
           }
         }
         if (test_started) task.status = BuildStatus.TEST_STARTED
+        // the tmt tests of the component test task, apart from the package
+        // tests (they still count in the status above)
+        const tmtStatus = buildTaskTmtStatus(task.test_tasks)
+        if (tmtStatus) task.tmtStatus = tmtStatus
       },
       loadFeedPage() {
         // raw, so the identity check below compares the object itself
