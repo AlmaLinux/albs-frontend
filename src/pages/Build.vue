@@ -9,7 +9,7 @@
           Build {{ build.id }}
         </router-link>
         created by
-        <a :href="`mailto:${build.owner.email}`">{{ build.owner.username }}</a>
+        {{ build.owner.username }}
         at {{ buildCreatedTime }}
       </q-card-section>
 

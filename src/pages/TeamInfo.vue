@@ -5,11 +5,7 @@
         <q-card-section>
           <div class="text-h6">{{ team.name }}</div>
           <div class="text-subtitle2">
-            by
-            <a
-              :href="`mailto:${team.owner.email}`"
-              >{{ team.owner.username }}</a
-            >
+            by {{ team.owner.username }}
           </div>
         </q-card-section>
 
@@ -118,13 +114,6 @@
                       :props="props"
                       >{{ props.row.username}}</q-td
                     >
-                    <q-td key="email" :props="props">
-                      <a
-                        :href="`mailto:${props.row.email}`"
-                        target="_blank"
-                        >{{ props.row.email }}</a
-                      >
-                    </q-td>
                     <q-td v-show="canEditRoles" style="text-align:center;">
                       <q-btn
                         dense
@@ -357,13 +346,6 @@
               field: 'username'
             },
             {
-              name: 'email',
-              required: true,
-              align: 'center',
-              label: 'Email',
-              field: 'email'
-            },
-            {
               name: 'roles',
               requird: true,
               align: 'center',
@@ -371,7 +353,7 @@
               field: 'id'
             }
         ],
-        visibleMembersCols: ['id', 'username', 'email'],
+        visibleMembersCols: ['id', 'username'],
         addNewMember: false,
         newMembers: [],
         loadAddUser: false,
