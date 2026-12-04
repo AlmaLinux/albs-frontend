@@ -10,16 +10,7 @@
         @filter="userSelectFilter"
         @update:model-value="onUserSelected"
         clearable
-      >
-        <template v-slot:option="scope">
-          <q-item v-bind="scope.itemProps">
-            <q-item-section>
-              <q-item-label>{{ scope.opt.label }}</q-item-label>
-              <q-item-label caption>{{ scope.opt.sublabel }}</q-item-label>
-            </q-item-section>
-          </q-item>
-        </template>
-      </q-select>
+      />
       <q-input v-model="filter.projectName" label="Project name" />
       <q-input
         v-model="filter.buildRef"
@@ -120,7 +111,7 @@
       },
       allUsernames () {
         let value = this.$store.state.users.users.map(user => {
-          return {label: user.username, sublabel: user.email, value: user.id}
+          return {label: user.username, value: user.id}
         })
         if (this.userFilter !== '') {
           return value.filter(item => item.label.toLowerCase().indexOf(this.userFilter) > -1)

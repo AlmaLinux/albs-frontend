@@ -79,7 +79,7 @@
       </div>
       <div class="col-2 text-tertiary creation-info">
         Created by
-        <a :href="`mailto:${build.owner.email}`">{{ build.owner.username }}</a>
+        {{ build.owner.username }}
         <br />
         at {{ buildCreatedTime }}
       </div>

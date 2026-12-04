@@ -5,10 +5,7 @@
         <q-card-section horizontal class="row items-start">
           <q-card-section class="col q-pt-lg">
             <div class="text-subtitle2">
-              Created by
-              <a :href="`mailto:${release.owner.email}`">
-                {{ release.owner.username }}
-              </a>
+              Created by {{ release.owner.username }}
               <br />
               <p v-if="release.created_at">
                 at {{ createdAt(release.created_at) }}

@@ -15,10 +15,7 @@
             </template>
             <template v-else>
               <div class="text-overline">
-                {{ product.name }} by
-                <a :href="`mailto:${product.owner.email}`">{{
-                  product.owner.username
-                }}</a>
+                {{ product.name }} by {{ product.owner.username }}
               </div>
               <div class="text-h5 q-mt-sm q-mb-xs">{{ product.title }}</div>
               <div class="text-caption text-grey">

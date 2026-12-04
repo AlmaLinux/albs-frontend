@@ -86,9 +86,7 @@
         <template v-slot:body="props">
           <q-tr :props="props">
             <q-td key="releaser" :props="props">
-              <a :href="`mailto:${props.row.owner.email}`">
-                {{ props.row.owner.username }}
-              </a>
+              {{ props.row.owner.username }}
             </q-td>
             <q-td key="date" :props="props">
               <span

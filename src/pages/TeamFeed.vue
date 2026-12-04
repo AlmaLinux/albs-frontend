@@ -45,9 +45,7 @@
             </q-td>
             <q-td key="name" :props="props">{{ props.row.name }}</q-td>
             <q-td key="owner" :props="props">
-              <a :href="`mailto:${props.row.owner.email}`">{{
-                props.row.owner.username
-              }}</a>
+              {{ props.row.owner.username }}
             </q-td>
             <q-td key="products" :props="props">
               <router-link
