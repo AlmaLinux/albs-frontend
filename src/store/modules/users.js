@@ -1,4 +1,5 @@
-import { 
+import {
+  Cookies,
   LocalStorage,
   Notify,
 } from 'quasar'
@@ -29,6 +30,9 @@ export const UsersModule = {
     onLogout (state) {
       LocalStorage.remove('user')
       LocalStorage.remove('isAdmin')
+      // Sessions started before the cookie was dropped on login still
+      // have it, and the API would keep accepting it after logout.
+      Cookies.remove('albs', {path: '/'})
       state.self = null
     }
   },

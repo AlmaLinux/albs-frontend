@@ -12,6 +12,10 @@
 
     created() {
       let token = Cookies.get('albs')
+      // The cookie only hands the token over from the OAuth callback.
+      // The API also accepts it, so keeping it would leave the browser
+      // authenticated after logout: keep the token in the store only.
+      Cookies.remove('albs', {path: '/'})
       try {
         let parsedToken = parseJwt(token)
         let user = {
