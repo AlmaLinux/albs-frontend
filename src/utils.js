@@ -71,26 +71,6 @@ export function copyToClipboard(value) {
 }
 
 /**
- * Return parsed JWT
- *
- * @param {String} jwt_token - JWT.
- * @returns {Object}
- */
-export function parseJwt(jwt_token) {
-  let base64Url = jwt_token.split('.')[1]
-  let base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-  let jsonPayload = decodeURIComponent(
-    atob(base64)
-      .split('')
-      .map((c) => {
-        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
-      })
-      .join('')
-  )
-  return JSON.parse(jsonPayload)
-}
-
-/**
  * Difference between two JSON Objects
  *
  * A function that returns the differences between two JSON objects

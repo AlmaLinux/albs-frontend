@@ -188,7 +188,6 @@
 
   import {defineComponent, ref} from 'vue'
   import {LocalStorage} from 'quasar'
-  import {parseJwt} from '../utils'
 
   export default defineComponent({
     name: 'MainLayout',
@@ -204,11 +203,8 @@
     mounted() {
       window.addEventListener('visibilitychange', (event) => {
         if (document.visibilityState === 'visible') {
-          let user = LocalStorage.getItem('user')
-          if (user) {
-            let token = parseJwt(user.jwt_token)
-            let tokenExpired = new Date(token.exp * 1000) <= Date.now()
-            if (tokenExpired) {
+          if (this.$store.getters.isAuthenticated) {
+            if (!this.$store.getters.isUserValid) {
               LocalStorage.set(
                 'redirectPath',
                 this.$router.currentRoute._value.href
@@ -261,8 +257,7 @@
     },
     methods: {
       onLogout() {
-        this.$store.commit('users/onLogout')
-        this.$router.go()
+        this.$store.dispatch('users/logout').then(() => this.$router.go())
       },
       onLogin() {
         this.$router.push('/auth/login')

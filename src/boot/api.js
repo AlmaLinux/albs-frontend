@@ -4,14 +4,14 @@ import store from '../store/index'
 import router from '../router/index'
 import { LocalStorage, Notify } from 'quasar'
 
-const api = axios.create({ baseURL: '/api/v1' })
-
-api.interceptors.request.use(config => {
-  if (!config.headers['authorization']) {
-    config.headers['authorization'] = `Bearer ${store.getters.accessToken}`;
-  }
-  return config;
-}, null, { synchronous: true })
+// The session lives in an HttpOnly cookie the browser sends along with
+// every API request: scripts can't read the token. The API accepts the
+// cookie only with this header, which other sites can't add to the
+// requests they make the browser send.
+const api = axios.create({
+  baseURL: '/api/v1',
+  headers: { 'X-Requested-With': 'XMLHttpRequest' },
+})
 
 api.interceptors.response.use(response => {
   return response

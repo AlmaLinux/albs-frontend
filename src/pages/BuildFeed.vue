@@ -77,9 +77,8 @@
   import {defineComponent, markRaw, ref} from 'vue'
   import BuildFeedItem from 'components/BuildFeedItem.vue'
   import SignBuildDialog from 'components/SignBuildDialog.vue'
-  import {Loading, LocalStorage} from 'quasar'
+  import {Loading} from 'quasar'
   import {BuildStatus, SignStatus, TestStatus} from 'src/constants'
-  import {parseJwt} from 'src/utils'
   import {buildTaskTmtStatus} from 'src/packageTests'
   import {isEqual} from 'lodash'
 
@@ -162,11 +161,8 @@
         this.getReleaseStatus(build)
       },
       checkAuthorize() {
-        let user = LocalStorage.getItem('user')
-        if (user) {
-          let token = parseJwt(user.jwt_token)
-          let tokenExpired = new Date(token.exp * 1000) <= Date.now()
-          if (tokenExpired) {
+        if (this.$store.getters.isAuthenticated) {
+          if (!this.$store.getters.isUserValid) {
             this.$store.commit('users/onLogout')
             this.$router.go()
           }

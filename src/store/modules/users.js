@@ -6,9 +6,21 @@ import {
 import { api } from 'boot/api'
 
 
+// Before the session cookie, the stored user carried the token itself.
+// Such a session isn't valid any longer: forget it and its token.
+function storedUser () {
+  let user = LocalStorage.getItem('user')
+  if (user && (user.jwt_token || !user.expires_at)) {
+    LocalStorage.remove('user')
+    LocalStorage.remove('isAdmin')
+    return null
+  }
+  return user
+}
+
 export const UsersModule = {
   state: () => ({
-    self: LocalStorage.getItem('user'),
+    self: storedUser(),
     users: [],
     isAdmin: LocalStorage.getItem('isAdmin')
   }),
@@ -30,8 +42,7 @@ export const UsersModule = {
     onLogout (state) {
       LocalStorage.remove('user')
       LocalStorage.remove('isAdmin')
-      // Sessions started before the cookie was dropped on login still
-      // have it, and the API would keep accepting it after logout.
+      // Logins on older versions of the login page may have left it
       Cookies.remove('albs', {path: '/'})
       state.self = null
     }
@@ -39,6 +50,12 @@ export const UsersModule = {
   getters: {
   },
   actions: {
+    // Scripts can't clear the HttpOnly session cookie: the API does
+    logout ({ commit }) {
+      return api.post('/auth/session/logout/')
+        .catch(() => {})
+        .then(() => commit('onLogout'))
+    },
     loadUsersList ({ commit, state }) {
       return api.get('/users/all_users')
         .then(response => {
