@@ -114,7 +114,11 @@
           v-if="!loadingPage && product.builds.length !== 0"
           class="q-px-none q-py-xs"
         >
-          <q-expansion-item label="Builds" expand-separator icon="build_circle">
+          <q-expansion-item
+            :label="buildsLabel"
+            expand-separator
+            icon="build_circle"
+          >
             <q-card>
               <q-card-section
                 v-for="build in product.builds"
@@ -328,6 +332,13 @@
       this.loadProduct(this.productId)
     },
     computed: {
+      buildsLabel() {
+        // The API returns only the newest builds of a product, builds_count
+        // is the number of all of them
+        const shown = this.product.builds.length
+        const total = this.product.builds_count ?? shown
+        return total > shown ? `Builds (newest ${shown} of ${total})` : 'Builds'
+      },
       platforms() {
         const allPlatforms = this.$store.state.platforms.platforms
         const productPlatformIds = this.product.platforms.map(
