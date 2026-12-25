@@ -88,7 +88,9 @@
             <!-- TODO: Add packages insteed of builds -->
             <q-item-section class="text-center col-2">
               <q-item-label caption>Build count:</q-item-label>
-              <q-item-label>{{ product.builds.length }}</q-item-label>
+              <q-item-label>{{
+                product.builds_count ?? product.builds.length
+              }}</q-item-label>
             </q-item-section>
           </q-item>
         </q-list>
